@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -371,7 +373,7 @@ private fun RulesScreen(
                         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.ContactPhone, tint = Accent)
+                                    Icon(Icons.Default.ContactPhone, contentDescription = null, tint = Accent)
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(destination.label, fontWeight = FontWeight.SemiBold)
@@ -660,7 +662,7 @@ private fun SettingsScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Campaign, tint = Accent)
+                    Icon(Icons.Default.Campaign, contentDescription = null, tint = Accent)
                     Spacer(Modifier.width(8.dp))
                     Text(if (en) "Remote HTML banner" else "بنر HTML از راه دور", fontWeight = FontWeight.SemiBold)
                 }
