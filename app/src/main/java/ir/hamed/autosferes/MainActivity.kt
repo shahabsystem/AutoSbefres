@@ -1,5 +1,6 @@
 package ir.hamed.autosferes
 
+import androidx.compose.material3.NavigationBarItem
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
