@@ -1,16 +1,25 @@
-# autoSferes (اتواس فرس) — v1.2.1
+# autoSferes (اتواس فرس) — v1.2.2
 
 Bilingual Persian / English Android starter for transparent, user-controlled message workflows.
 
-## v1.2.1 changes
+## Build
+
+- Requires JDK 17 (or a compatible newer JDK).
+- Linux/macOS: `chmod +x gradlew` (if needed), then `./gradlew --no-daemon assembleDebug`.
+- Windows: `gradlew.bat --no-daemon assembleDebug`.
+- The included launcher bootstraps Gradle 8.9 when that exact version is not already installed. An internet connection is required for the first download and Android dependencies.
+- Android Gradle Plugin is pinned to 8.7.3; use the included Gradle 8.9 launcher rather than a system Gradle 9.x installation.
+
+Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Features in this source
+
 - Full rule management: create, edit, enable/disable, and delete keyword rules.
 - Full destination management: create, edit, verify/unverify, and delete recipient entries.
 - Room-backed persistence for rules and approved destinations.
 - Rule and destination changes are written to the local activity audit log.
 - Activity history reads from Room and supports clearing the log.
-- No SMS interception, background reading, or automatic forwarding is implemented.
 
 ## Privacy and safety
+
 This build intentionally does not request SMS-reading or SMS-sending permissions and does not silently monitor or forward private messages. Rules and destinations are locally managed records for a user-reviewed workflow. The destination screen does not contact saved phone numbers.
-
-
