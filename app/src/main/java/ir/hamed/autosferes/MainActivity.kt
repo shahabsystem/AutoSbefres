@@ -22,8 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,18 +179,34 @@ private fun MsgBridgeApp() {
 }
 
 @Composable
-private fun NavItem(target: Page, icon: androidx.compose.ui.graphics.vector.ImageVector,
-                    label: String, current: Page, onClick: (Page) -> Unit) {
-    NavigationBarItem(
-        selected = current == target,
-        onClick = { onClick(target) },
-        icon = { Icon(icon, contentDescription = label) },
-        label = { Text(label, fontSize = 10.sp, maxLines = 1) },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = Accent, selectedTextColor = Accent,
-            indicatorColor = Panel2, unselectedIconColor = Muted, unselectedTextColor = Muted
+private fun NavItem(
+    target: Page,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    current: Page,
+    onClick: (Page) -> Unit
+) {
+    val selected = current == target
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .clickable { onClick(target) }
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Accent else Muted
         )
-    )
+        Text(
+            text = label,
+            color = if (selected) Accent else Muted,
+            fontSize = 10.sp,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable

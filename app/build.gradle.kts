@@ -13,8 +13,8 @@ android {
         applicationId = "ir.hamed.autosferes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.2.4"
+        versionCode = 7
+        versionName = "1.2.6"
     }
 
     buildFeatures {

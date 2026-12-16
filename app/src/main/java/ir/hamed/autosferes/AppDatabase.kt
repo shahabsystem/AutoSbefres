@@ -77,7 +77,7 @@ interface ApprovedDestinationDao {
 @Database(
     entities = [ActivityLogEntity::class, ForwardRuleEntity::class, ApprovedDestinationEntity::class],
     version = 1,
-    exportSchema = true
+    exportSchema = false
 )
 abstract class AutoSferesDatabase : RoomDatabase() {
     abstract fun activityLogDao(): ActivityLogDao

@@ -31,3 +31,10 @@ This build intentionally does not request SMS-reading or SMS-sending permissions
 
 ## v1.2.5 build fix
 - Replaced the Material3 NavigationBarItem dependency with a native clickable Compose navigation item to avoid the unresolved reference in CI.
+
+
+## Build notes (1.2.6)
+- Replaced the unresolved Material 3 `NavigationBarItem` call with a native Compose navigation item.
+- Removed `Modifier.weight` from the standalone navigation-item helper; it is not a `RowScope` receiver.
+- CI installs Gradle 8.9 explicitly and performs a clean debug build.
+- Room schema export is disabled until a schema output directory is configured.
