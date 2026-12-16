@@ -23,3 +23,7 @@ Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 ## Privacy and safety
 
 This build intentionally does not request SMS-reading or SMS-sending permissions and does not silently monitor or forward private messages. Rules and destinations are locally managed records for a user-reviewed workflow. The destination screen does not contact saved phone numbers.
+
+
+## v1.2.4 build fix
+- Pin Compose Material3 to 1.3.1 and normalize the NavigationBarItem import used by the bottom navigation.
