@@ -3,6 +3,8 @@ package ir.hamed.autosferes
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.app.TimePickerDialog
+import java.util.Calendar
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -53,10 +55,12 @@ private enum class Page { HOME, RULES, HISTORY, SCHEDULE, SETTINGS }
 private fun MsgBridgeApp() {
     var isEnglish by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(Page.HOME) }
-    var serviceEnabled by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("autosferes_settings", android.content.Context.MODE_PRIVATE) }
-    var bannerEnabled by remember { mutableStateOf(preferences.getBoolean("banner_enabled", true)) }
+    var serviceEnabled by remember { mutableStateOf(preferences.getBoolean("service_enabled", false)) }
+    // Banner visibility is controlled remotely; no user-facing manual switch.
+    var bannerEnabled by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { bannerEnabled = RemoteBannerConfig.shouldShowBanner() }
     val database = remember { AutoSferesDatabase.get(context) }
     val history by database.activityLogDao().observeAll().collectAsState(initial = emptyList())
     val rules by database.forwardRuleDao().observeAll().collectAsState(initial = emptyList())
@@ -86,8 +90,9 @@ private fun MsgBridgeApp() {
             }
         ) { padding ->
             when (page) {
-                Page.HOME -> HomeScreen(isEnglish, serviceEnabled, { newValue ->
+                Page.HOME -> HomeScreen(isEnglish, serviceEnabled, rules.size, destinations.size, history.size, history.count { it.status == "PENDING" }, { newValue ->
                     serviceEnabled = newValue
+                    preferences.edit().putBoolean("service_enabled", newValue).apply()
                     scope.launch {
                         database.activityLogDao().insert(
                             ActivityLogEntity(
@@ -162,15 +167,10 @@ private fun MsgBridgeApp() {
                     padding = padding
                 )
                 Page.HISTORY -> HistoryScreen(isEnglish, history, { scope.launch { database.activityLogDao().clearAll() } }, padding)
-                Page.SCHEDULE -> ScheduleScreen(isEnglish, padding)
+                Page.SCHEDULE -> ScheduleScreen(isEnglish, preferences, padding)
                 Page.SETTINGS -> SettingsScreen(
                     en = isEnglish,
                     onLanguage = { isEnglish = it },
-                    bannerEnabled = bannerEnabled,
-                    onBannerEnabled = { enabled ->
-                        bannerEnabled = enabled
-                        preferences.edit().putBoolean("banner_enabled", enabled).apply()
-                    },
                     padding = padding
                 )
             }
@@ -227,7 +227,7 @@ private fun Header(title: String, subtitle: String) {
 }
 
 @Composable
-private fun HomeScreen(en: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit, padding: PaddingValues) {
+private fun HomeScreen(en: Boolean, enabled: Boolean, rulesCount: Int, destinationsCount: Int, eventsCount: Int, pendingCount: Int, onToggle: (Boolean) -> Unit, padding: PaddingValues) {
     ScreenColumn(padding) {
         Header(if (en) "autoSferes" else "اتواس فرس",
             if (en) "Transparent message management" else "مدیریت شفاف و کنترل‌شده پیام‌ها")
@@ -237,24 +237,24 @@ private fun HomeScreen(en: Boolean, enabled: Boolean, onToggle: (Boolean) -> Uni
                 Box(Modifier.size(64.dp).background(Panel2, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Forum, null, tint = Accent, modifier = Modifier.size(34.dp))
                 }
-                Text(if (en) if (enabled) "Service enabled" else "Service disabled"
-                     else if (enabled) "سرویس فعال است" else "سرویس غیرفعال است",
+                Text(if (en) if (enabled) "App mode enabled" else "App mode disabled"
+                     else if (enabled) "حالت برنامه فعال است" else "حالت برنامه غیرفعال است",
                     fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(if (en) "Message actions require clear user confirmation."
-                     else "عملیات انتقال پیام با اطلاع و تأیید کاربر انجام می‌شود.",
+                Text(if (en) "This saves your preference; background SMS processing is not enabled in this build."
+                     else "این گزینه فقط ترجیح شما را ذخیره می‌کند؛ پردازش پیامک در پس‌زمینه در این نسخه فعال نیست.",
                     color = Muted, textAlign = TextAlign.Center, fontSize = 12.sp)
                 Switch(checked = enabled, onCheckedChange = onToggle)
-                Text(if (en) "Main service switch" else "کلید اصلی برنامه", color = Muted, fontSize = 12.sp)
+                Text(if (en) "App mode preference" else "تنظیم حالت برنامه", color = Muted, fontSize = 12.sp)
             }
         }
         Text(if (en) "Overview" else "نمای کلی", fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(if (en) "Rules" else "قوانین", "۰۳", Icons.Default.FilterAlt, Modifier.weight(1f))
-            StatCard(if (en) "Destinations" else "مقصدها", "۰۴", Icons.Default.CallMade, Modifier.weight(1f))
+            StatCard(if (en) "Rules" else "قوانین", rulesCount.toString(), Icons.Default.FilterAlt, Modifier.weight(1f))
+            StatCard(if (en) "Destinations" else "مقصدها", destinationsCount.toString(), Icons.Default.CallMade, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(if (en) "Activity events" else "رویدادها", "۱۲", Icons.Default.History, Modifier.weight(1f))
-            StatCard(if (en) "Pending review" else "در انتظار بررسی", "۰۱", Icons.Default.PendingActions, Modifier.weight(1f))
+            StatCard(if (en) "Activity events" else "رویدادها", eventsCount.toString(), Icons.Default.History, Modifier.weight(1f))
+            StatCard(if (en) "Pending review" else "در انتظار بررسی", pendingCount.toString(), Icons.Default.PendingActions, Modifier.weight(1f))
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel2)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -474,7 +474,8 @@ private fun RuleEditorDialog(
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
                     label = { Text(if (en) "Rule name" else "نام قانون") })
                 OutlinedTextField(value = keyword, onValueChange = { keyword = it }, singleLine = true,
-                    label = { Text(if (en) "Keyword or phrase" else "کلمه یا عبارت") })
+                    label = { Text(if (en) "Keywords / phrases (comma-separated)" else "کلمات یا عبارت‌ها (با ویرگول جدا کنید)") },
+                    supportingText = { Text(if (en) "Example: bank, verification, invoice" else "مثال: بانک، تأیید، فاکتور") })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (en) "Rule enabled" else "فعال بودن قانون", modifier = Modifier.weight(1f))
                     Switch(enabled, { enabled = it })
@@ -625,24 +626,45 @@ private fun StatusPill(status: String, en: Boolean) {
 }
 
 @Composable
-private fun ScheduleScreen(en: Boolean, padding: PaddingValues) {
+private fun ScheduleScreen(en: Boolean, preferences: android.content.SharedPreferences, padding: PaddingValues) {
+    val daysFa = listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")
+    val daysEn = listOf("Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+    var refresh by remember { mutableIntStateOf(0) }
+    val refreshValue = refresh
+    val context = LocalContext.current
+    val days = if (en) daysEn else daysFa
     ScreenColumn(padding) {
         Header(if (en) "Weekly schedule" else "زمان‌بندی هفتگی",
-            if (en) "Separate availability for each day." else "تنظیم جداگانه فعالیت برای هر روز هفته.")
-        val days = if (en) listOf("Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
-                   else listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")
+            if (en) "Choose active days and the time window. Settings are saved on this device." else "روزهای فعال و بازه زمانی را مشخص کنید؛ تنظیمات روی همین گوشی ذخیره می‌شوند.")
         days.forEachIndexed { index, day ->
-            var checked by remember { mutableStateOf(index < 5) }
+            val checked = preferences.getBoolean("schedule_day_$index", index < 5)
+            val startTime = preferences.getString("schedule_start_$index", "09:00") ?: "09:00"
+            val endTime = preferences.getString("schedule_end_$index", "18:00") ?: "18:00"
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(day, modifier = Modifier.weight(1f))
-                    Text(if (en) "09:00–18:00" else "۰۹:۰۰ تا ۱۸:۰۰", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Switch(checked, { checked = it })
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(day, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Switch(checked, { preferences.edit().putBoolean("schedule_day_$index", it).apply(); refresh++ })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            val parts = startTime.split(":"); val h = parts[0].toIntOrNull() ?: 9; val m = parts[1].toIntOrNull() ?: 0
+                            TimePickerDialog(context, { _, hour, minute ->
+                                preferences.edit().putString("schedule_start_$index", "%02d:%02d".format(hour, minute)).apply(); refresh++
+                            }, h, m, true).show()
+                        }) { Text((if (en) "Start: " else "شروع: ") + startTime) }
+                        Text("—", color = Muted)
+                        TextButton(onClick = {
+                            val parts = endTime.split(":"); val h = parts[0].toIntOrNull() ?: 18; val m = parts[1].toIntOrNull() ?: 0
+                            TimePickerDialog(context, { _, hour, minute ->
+                                preferences.edit().putString("schedule_end_$index", "%02d:%02d".format(hour, minute)).apply(); refresh++
+                            }, h, m, true).show()
+                        }) { Text((if (en) "End: " else "پایان: ") + endTime) }
+                    }
                 }
             }
         }
+        Text(if (en) "The schedule is saved locally. It does not silently send messages." else "زمان‌بندی به‌صورت محلی ذخیره می‌شود و باعث ارسال مخفیانه پیامک نخواهد شد.", color = Muted, fontSize = 11.sp)
     }
 }
 
@@ -650,8 +672,6 @@ private fun ScheduleScreen(en: Boolean, padding: PaddingValues) {
 private fun SettingsScreen(
     en: Boolean,
     onLanguage: (Boolean) -> Unit,
-    bannerEnabled: Boolean,
-    onBannerEnabled: (Boolean) -> Unit,
     padding: PaddingValues
 ) {
     val context = LocalContext.current
@@ -668,39 +688,29 @@ private fun SettingsScreen(
                 }
             }
         }
-        InfoCard(Icons.Default.BatterySaver, if (en) "Background & battery" else "پس‌زمینه و باتری",
-            if (en) "Guidance for Android battery settings will be provided. Android may still stop background work." else "راهنمای تنظیمات باتری اندروید ارائه می‌شود؛ با این حال اندروید ممکن است اجرای پس‌زمینه را متوقف کند.")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (en) "Background & battery" else "پس‌زمینه و باتری", fontWeight = FontWeight.SemiBold)
+                Text(if (en) "Open Android app battery settings to allow unrestricted background activity if you choose." else "برای مدیریت محدودیت باتری، تنظیمات مصرف باتری همین برنامه را در اندروید باز کنید.", color = Muted, fontSize = 12.sp)
+                OutlinedButton(onClick = {
+                    val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                    runCatching { context.startActivity(intent) }
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (en) "Open app settings" else "باز کردن تنظیمات برنامه") }
+            }
+        }
         InfoCard(Icons.Default.Security, if (en) "Privacy" else "حریم خصوصی",
             if (en) "No hidden collection or forwarding. History controls and retention settings will be provided." else "بدون جمع‌آوری یا انتقال مخفیانه؛ کنترل تاریخچه و مدت نگهداری اطلاعات ارائه خواهد شد.")
-        Text(if (en) "Advertising settings" else "تنظیمات بنر تبلیغاتی", fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Campaign, contentDescription = null, tint = Accent)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (en) "Remote HTML banner" else "بنر HTML از راه دور", fontWeight = FontWeight.SemiBold)
-                }
-                Text(if (en) "The banner is loaded from the exact same raw GitHub file used by Timegoo. Updating banner.html in that repository changes the banner without rebuilding this app." else "بنر مستقیماً از همان فایل خام گیت‌هاب که در تایمگو استفاده شده بارگذاری می‌شود. با ویرایش banner.html در مخزن Timegoo، محتوای بنر بدون ساخت دوباره APK تغییر می‌کند.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (en) "Show advertising banner" else "نمایش بنر تبلیغاتی", fontWeight = FontWeight.Medium)
-                        Text(if (en) "You can hide the banner at any time." else "هر زمان بخواهی می‌توانی بنر را مخفی کنی.", color = Muted, fontSize = 11.sp)
-                    }
-                    Switch(checked = bannerEnabled, onCheckedChange = onBannerEnabled)
-                }
-                Text(BANNER_URL, color = Accent, fontSize = 11.sp)
-                OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BANNER_URL))) }) {
-                    Icon(Icons.Default.OpenInNew, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (en) "Open banner source" else "مشاهده فایل بنر")
-                }
-                Text(if (en) "Note: the current banner.html contains an empty ad container and commented examples. An actual ad appears only after the provider's HTML/JavaScript code is added to that file." else "توجه: فایل فعلی banner.html فقط محل خالی و نمونه‌کدهای توضیحیِ غیرفعال دارد. تا وقتی کد واقعی شرکت تبلیغاتی داخل آن قرار نگیرد، بنر تبلیغاتی واقعی نمایش داده نمی‌شود.", color = Warn, fontSize = 11.sp, lineHeight = 17.sp)
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (en) "Automatic banner" else "بنر تبلیغاتی خودکار", fontWeight = FontWeight.SemiBold)
+                Text(if (en) "Banner visibility is controlled by the remote configuration; there is no manual on/off switch." else "نمایش یا عدم نمایش بنر فقط از تنظیمات راه دور تعیین می‌شود و کلید دستی برای خاموش‌کردن آن وجود ندارد.", color = Muted, fontSize = 12.sp)
+                Text(RemoteBannerConfig.CONFIG_URL, color = Accent, fontSize = 11.sp)
             }
         }
         Text(if (en) "About & support" else "درباره برنامه و حمایت مالی", fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("autoSferes · 1.2.1", fontWeight = FontWeight.Bold)
+                Text("autoSferes · 1.2.6", fontWeight = FontWeight.Bold)
                 Text(if (en) "Developer: Hamed Mohammadi" else "توسعه‌دهنده: حامد محمدی", color = Muted, fontSize = 13.sp)
                 Text(if (en) "Contact email" else "ایمیل ارتباطی", color = Muted, fontSize = 11.sp)
                 Text("hamedmohammadinikche@gmail.com", color = Accent, fontSize = 12.sp,
