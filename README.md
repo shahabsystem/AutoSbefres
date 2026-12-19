@@ -33,19 +33,24 @@ This build intentionally does not request SMS-reading or SMS-sending permissions
 - Replaced the Material3 NavigationBarItem dependency with a native clickable Compose navigation item to avoid the unresolved reference in CI.
 
 
-## Build notes (1.2.7)
+## Build notes (1.2.6)
 - Replaced the unresolved Material 3 `NavigationBarItem` call with a native Compose navigation item.
 - Removed `Modifier.weight` from the standalone navigation-item helper; it is not a `RowScope` receiver.
 - CI installs Gradle 8.9 explicitly and performs a clean debug build.
 - Room schema export is disabled until a schema output directory is configured.
 
 
-## Changes in 1.2.7
-- Dashboard counters are derived from locally stored rules, destinations, activity records, and pending-review records.
-- Weekly day selection and start/end times are persisted on the device.
-- Rule editor accepts comma-separated keywords and phrases.
-- Battery settings button opens Android's app details settings.
-- Banner visibility is read from the remote JSON configuration (keys supported: `banner_enabled`, `show_banner`, or `enabled`). If the config cannot be reached, the banner defaults to visible.
-- The launcher icon uses a 3D app illustration.
+## Version 1.2.9 - SMS background monitoring
+- Added user-consented RECEIVE_SMS runtime permission and SMS_RECEIVED receiver.
+- Incoming messages are matched locally against comma-separated enabled rule keywords.
+- Matches are recorded in local history as PENDING for manual review; no automatic forwarding or sending occurs.
+- Added a user-enabled ongoing foreground status notification and boot-time restoration.
+- Added Android 13+ notification permission request.
 
-The configured remote JSON URL is `https://raw.githubusercontent.com/shahabsystem/Timegoo/main/timegoo-config.json`; confirm that this exact file exists in the repository and uses one of the supported boolean keys. SMS reading/sending, hidden forwarding, and a background SMS receiver are not enabled in this build.
+
+## Version 1.2.9 - SMS background monitoring
+- Added user-consented RECEIVE_SMS runtime permission and SMS_RECEIVED receiver.
+- Incoming messages are matched locally against comma-separated enabled rule keywords.
+- Matches are recorded in local history as PENDING for manual review; no automatic forwarding or sending occurs.
+- Added a user-enabled ongoing foreground status notification and boot-time restoration.
+- Added Android 13+ notification permission request.

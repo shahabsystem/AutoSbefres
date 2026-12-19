@@ -58,6 +58,12 @@ interface ForwardRuleDao {
     @Query("SELECT * FROM forward_rules ORDER BY id DESC")
     fun observeAll(): Flow<List<ForwardRuleEntity>>
 
+    @Query("SELECT * FROM forward_rules WHERE enabled = 1")
+    suspend fun getEnabledRules(): List<ForwardRuleEntity>
+
+    @Query("SELECT * FROM forward_rules WHERE enabled = 1")
+    suspend fun getEnabledRules(): List<ForwardRuleEntity>
+
     @Query("DELETE FROM forward_rules WHERE id = :id")
     suspend fun delete(id: Long)
 }
